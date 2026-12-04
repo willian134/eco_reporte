@@ -1,23 +1,28 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Collapsible } from '@/components/ui/collapsible';
 import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+
+// Colores y medidas locales para evitar dependencias externas
+const COLORES = {
+  fondo: '#FFFFFF',
+  elementoFondo: '#F2F2F7',
+  texto: '#11181C',
+  textoSuave: '#687076',
+  enlace: '#2E7D32',
+  codigoFondo: '#EAECEF',
+};
 
 export default function TabTwoScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const insets = {
     ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
+    bottom: safeAreaInsets.bottom + 60 + 12,
   };
-  const theme = useTheme();
 
   const contentPlatformStyle = Platform.select({
     android: {
@@ -27,100 +32,101 @@ export default function TabTwoScreen() {
       paddingBottom: insets.bottom,
     },
     web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
+      paddingTop: 24,
+      paddingBottom: 16,
     },
   });
 
   return (
     <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
+      style={[styles.scrollView, { backgroundColor: COLORES.fondo }]}
       contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
+      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
+    >
+      <View style={styles.container}>
+        <View style={styles.titleContainer}>
+          <Text style={styles.subtitle}>Explore</Text>
+          <Text style={[styles.centerText, { color: COLORES.textoSuave }]}>
             This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+          </Text>
 
           <ExternalLink href="https://docs.expo.dev" asChild>
             <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
+              <View style={[styles.linkButton, { backgroundColor: COLORES.elementoFondo }]}>
+                <Text style={styles.link}>Expo documentation</Text>
                 <SymbolView
-                  tintColor={theme.text}
+                  tintColor={COLORES.texto}
                   name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
                   size={12}
                 />
-              </ThemedView>
+              </View>
             </Pressable>
           </ExternalLink>
-        </ThemedView>
+        </View>
 
-        <ThemedView style={styles.sectionsWrapper}>
+        <View style={styles.sectionsWrapper}>
           <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
+            <Text style={styles.small}>
+              This app has two screens: <Text style={styles.code}>src/app/index.tsx</Text> and{' '}
+              <Text style={styles.code}>src/app/explore.tsx</Text>
+            </Text>
+            <Text style={styles.small}>
+              The layout file in <Text style={styles.code}>src/app/_layout.tsx</Text> sets up
               the tab navigator.
-            </ThemedText>
+            </Text>
             <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
+              <Text style={styles.linkPrimary}>Learn more</Text>
             </ExternalLink>
           </Collapsible>
 
           <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
+            <View style={[styles.collapsibleContent, { backgroundColor: COLORES.elementoFondo }]}>
+              <Text style={styles.small}>
                 You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
+                press <Text style={styles.smallBold}>w</Text> in the terminal running this
                 project.
-              </ThemedText>
+              </Text>
               <Image
                 source={require('@/assets/images/tutorial-web.png')}
                 style={styles.imageTutorial}
               />
-            </ThemedView>
+            </View>
           </Collapsible>
 
           <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
+            <Text style={styles.small}>
+              For static images, you can use the <Text style={styles.code}>@2x</Text> and{' '}
+              <Text style={styles.code}>@3x</Text> suffixes to provide files for different
               screen densities.
-            </ThemedText>
+            </Text>
             <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
             <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
+              <Text style={styles.linkPrimary}>Learn more</Text>
             </ExternalLink>
           </Collapsible>
 
           <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
+            <Text style={styles.small}>
               This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
+              <Text style={styles.code}>useColorScheme()</Text> hook lets you inspect what the
               user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
+            </Text>
             <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
+              <Text style={styles.linkPrimary}>Learn more</Text>
             </ExternalLink>
           </Collapsible>
 
           <Collapsible title="Animations">
-            <ThemedText type="small">
+            <Text style={styles.small}>
               This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
+              <Text style={styles.code}>src/components/ui/collapsible.tsx</Text> component uses
+              the powerful <Text style={styles.code}>react-native-reanimated</Text> library to
               animate opening this hint.
-            </ThemedText>
+            </Text>
           </Collapsible>
-        </ThemedView>
+        </View>
         {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
+      </View>
     </ScrollView>
   );
 }
@@ -134,47 +140,83 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   container: {
-    maxWidth: MaxContentWidth,
+    maxWidth: 800,
     flexGrow: 1,
   },
   titleContainer: {
-    gap: Spacing.three,
+    gap: 12,
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+    paddingHorizontal: 16,
+    paddingVertical: 24,
+  },
+  subtitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: COLORES.texto,
   },
   centerText: {
     textAlign: 'center',
+    fontSize: 15,
   },
   pressed: {
     opacity: 0.7,
   },
   linkButton: {
     flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
     justifyContent: 'center',
-    gap: Spacing.one,
+    gap: 4,
     alignItems: 'center',
   },
+  link: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORES.texto,
+  },
+  linkPrimary: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORES.enlace,
+    marginTop: 4,
+  },
   sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+    gap: 20,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   collapsibleContent: {
     alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+  },
+  small: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORES.texto,
+  },
+  smallBold: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: COLORES.texto,
+  },
+  code: {
+    fontFamily: Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' }),
+    backgroundColor: COLORES.codigoFondo,
+    fontSize: 13,
+    paddingHorizontal: 4,
   },
   imageTutorial: {
     width: '100%',
     aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+    borderRadius: 12,
+    marginTop: 8,
   },
   imageReact: {
     width: 100,
     height: 100,
     alignSelf: 'center',
+    marginVertical: 8,
   },
 });

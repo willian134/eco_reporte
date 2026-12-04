@@ -1,98 +1,323 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import {
+  alternarResuelto,
+  crearReporte,
+  eliminarReporte,
+  listarReportes,
+  type Reporte,
+} from '@/db/database';
+import { obtenerPerfil } from '@/storage/perfil';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+const CATEGORIAS = ['Basura', 'Agua', 'Árboles', 'Ruido'];
+
+export default function ReportesScreen() {
+  const db = useSQLiteContext();
+
+  const [reportes, setReportes] = useState<Reporte[]>([]);
+  const [titulo, setTitulo] = useState('');
+  const [categoria, setCategoria] = useState(CATEGORIAS[0]);
+  const [barrio, setBarrio] = useState('');
+
+  const cargarDatos = useCallback(async () => {
+    const lista = await listarReportes(db);
+    setReportes(lista);
+
+    const perfil = await obtenerPerfil();
+    if (perfil.barrio && !barrio) {
+      setBarrio(perfil.barrio);
+    }
+  }, [db, barrio]);
+
+  useFocusEffect(
+    useCallback(() => {
+      cargarDatos();
+    }, [cargarDatos])
   );
-}
 
-export default function HomeScreen() {
+  const manejarCrear = async () => {
+    if (titulo.trim().length < 3) {
+      Alert.alert('Falta descripción', 'Escribe un título de al menos 3 caracteres.');
+      return;
+    }
+    if (barrio.trim().length === 0) {
+      Alert.alert('Falta ubicación', 'Indica el barrio o sector del reporte.');
+      return;
+    }
+
+    await crearReporte(db, { titulo, categoria, barrio });
+    setTitulo('');
+    await cargarDatos();
+  };
+
+  const manejarAlternar = async (item: Reporte) => {
+    await alternarResuelto(db, item.id, item.resuelto);
+    await cargarDatos();
+  };
+
+  const manejarEliminar = (id: number) => {
+    Alert.alert('Eliminar reporte', '¿Seguro que deseas borrar este reporte?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Eliminar',
+        style: 'destructive',
+        onPress: async () => {
+          await eliminarReporte(db, id);
+          await cargarDatos();
+        },
+      },
+    ]);
+  };
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View style={styles.contenedor}>
+      <View style={styles.formulario}>
+        <Text style={styles.tituloSeccion}>Nuevo reporte ambiental</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <TextInput
+          style={styles.input}
+          placeholder="¿Qué ocurre? (Ej. Acumulación de basura en esquina)"
+          value={titulo}
+          onChangeText={setTitulo}
+        />
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        <TextInput
+          style={styles.input}
+          placeholder="Barrio o sector"
+          value={barrio}
+          onChangeText={setBarrio}
+        />
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <View style={styles.filaCategorias}>
+          {CATEGORIAS.map((cat) => {
+            const activa = categoria === cat;
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => setCategoria(cat)}
+                style={[styles.chip, activa && styles.chipActivo]}
+              >
+                <Text style={[styles.textoChip, activa && styles.textoChipActivo]}>
+                  {cat}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable style={styles.botonAgregar} onPress={manejarCrear}>
+          <Text style={styles.textoBoton}>Guardar reporte</Text>
+        </Pressable>
+      </View>
+
+      <FlatList
+        data={reportes}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={styles.lista}
+        ListEmptyComponent={
+          <Text style={styles.vacio}>
+            No hay reportes registrados aún. Crea el primero arriba.
+          </Text>
+        }
+        renderItem={({ item }) => {
+          const estaResuelto = item.resuelto === 1;
+          return (
+            <View style={[styles.tarjeta, estaResuelto && styles.tarjetaResuelta]}>
+              <View style={styles.infoTarjeta}>
+                <View style={styles.encabezadoTarjeta}>
+                  <Text style={styles.badgeCategoria}>{item.categoria}</Text>
+                  <Text style={styles.textoBarrio}>📍 {item.barrio}</Text>
+                </View>
+
+                <Text style={[styles.tituloReporte, estaResuelto && styles.textoTachado]}>
+                  {item.titulo}
+                </Text>
+
+                <Text style={styles.fecha}>
+                  {new Date(item.creado_en).toLocaleDateString()}
+                </Text>
+              </View>
+
+              <View style={styles.acciones}>
+                <Pressable
+                  onPress={() => manejarAlternar(item)}
+                  style={[
+                    styles.botonEstado,
+                    estaResuelto ? styles.estadoResuelto : styles.estadoPendiente,
+                  ]}
+                >
+                  <Text style={styles.textoEstado}>
+                    {estaResuelto ? '✔ Resuelto' : 'Pendiente'}
+                  </Text>
+                </Pressable>
+
+                <Pressable onPress={() => manejarEliminar(item.id)}>
+                  <Text style={styles.botonBorrar}>🗑️</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  contenedor: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#F4F6F8',
+  },
+  formulario: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  tituloSeccion: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#11181C',
+    marginBottom: 10,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    marginBottom: 10,
+    backgroundColor: '#F9FAFB',
+  },
+  filaCategorias: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#E5E7EB',
+  },
+  chipActivo: {
+    backgroundColor: '#2E7D32',
+  },
+  textoChip: {
+    fontSize: 13,
+    color: '#374151',
+    fontWeight: '500',
+  },
+  textoChipActivo: {
+    color: '#FFFFFF',
+  },
+  botonAgregar: {
+    backgroundColor: '#2E7D32',
+    paddingVertical: 12,
+    borderRadius: 8,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  textoBoton: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
   },
-  title: {
+  lista: {
+    padding: 16,
+    gap: 12,
+  },
+  vacio: {
     textAlign: 'center',
+    color: '#687076',
+    marginTop: 32,
+    fontSize: 14,
   },
-  code: {
-    textTransform: 'uppercase',
+  tarjeta: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderLeftWidth: 4,
+    borderLeftColor: '#2E7D32',
+    elevation: 1,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  tarjetaResuelta: {
+    opacity: 0.7,
+    borderLeftColor: '#9CA3AF',
+  },
+  infoTarjeta: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  encabezadoTarjeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  badgeCategoria: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2E7D32',
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  textoBarrio: {
+    fontSize: 12,
+    color: '#687076',
+  },
+  tituloReporte: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#11181C',
+    marginBottom: 4,
+  },
+  textoTachado: {
+    textDecorationLine: 'line-through',
+    color: '#687076',
+  },
+  fecha: {
+    fontSize: 11,
+    color: '#9CA3AF',
+  },
+  acciones: {
+    alignItems: 'flex-end',
+    gap: 10,
+  },
+  botonEstado: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  estadoPendiente: {
+    backgroundColor: '#FEF3C7',
+  },
+  estadoResuelto: {
+    backgroundColor: '#D1FAE5',
+  },
+  textoEstado: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#11181C',
+  },
+  botonBorrar: {
+    fontSize: 18,
   },
 });

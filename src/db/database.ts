@@ -1,4 +1,3 @@
-// src/db/database.ts
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 const VERSION_BD = 1;
@@ -39,6 +38,19 @@ export async function listarReportes(db: SQLiteDatabase): Promise<Reporte[]> {
   return await db.getAllAsync<Reporte>('SELECT * FROM reportes ORDER BY id DESC');
 }
 
+export async function listarReportesPorCategoria(
+  db: SQLiteDatabase,
+  categoria: string
+): Promise<Reporte[]> {
+  if (categoria === 'Todas') {
+    return await listarReportes(db);
+  }
+  return await db.getAllAsync<Reporte>(
+    'SELECT * FROM reportes WHERE categoria = ? ORDER BY id DESC',
+    [categoria]
+  );
+}
+
 export async function crearReporte(
   db: SQLiteDatabase,
   datos: { titulo: string; categoria: string; barrio: string }
@@ -61,4 +73,12 @@ export async function alternarResuelto(
 
 export async function eliminarReporte(db: SQLiteDatabase, id: number): Promise<void> {
   await db.runAsync('DELETE FROM reportes WHERE id = ?', [id]);
+}export async function obtenerReportePorId(
+  db: SQLiteDatabase,
+  id: number
+): Promise<Reporte | null> {
+  return await db.getFirstAsync<Reporte>(
+    'SELECT * FROM reportes WHERE id = ?',
+    [id]
+  );
 }

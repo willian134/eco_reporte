@@ -4,33 +4,29 @@ import { Text } from 'react-native';
 
 import { migrarBaseDeDatos } from '@/db/database';
 
-// Constante local dentro del mismo archivo (no requiere crear archivos externos)
-const COLOR_PRIMARIO = '#2E7D32';
-const COLOR_TEXTO_SUAVE = '#757575';
-
 export default function RootLayout() {
   return (
     <SQLiteProvider databaseName="ecoreporte.db" onInit={migrarBaseDeDatos}>
       <Tabs
         screenOptions={{
-          headerStyle: { backgroundColor: COLOR_PRIMARIO },
+          headerStyle: { backgroundColor: '#2E7D32' },
           headerTintColor: '#FFFFFF',
-          tabBarActiveTintColor: COLOR_PRIMARIO,
-          tabBarInactiveTintColor: COLOR_TEXTO_SUAVE,
+          tabBarActiveTintColor: '#2E7D32',
+          tabBarInactiveTintColor: '#687076',
         }}
       >
         <Tabs.Screen
           name="index"
           options={{
             title: 'Reportes',
-            tabBarIcon: () => <Text style={{ fontSize: 20 }}>📋</Text>,
+            tabBarIcon: () => <Text>📋</Text>,
           }}
         />
         <Tabs.Screen
           name="perfil"
           options={{
             title: 'Mi perfil',
-            tabBarIcon: () => <Text style={{ fontSize: 20 }}>👤</Text>,
+            tabBarIcon: () => <Text>👤</Text>,
           }}
         />
       </Tabs>

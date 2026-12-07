@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import {
@@ -15,30 +15,33 @@ import {
   alternarResuelto,
   crearReporte,
   eliminarReporte,
-  listarReportes,
+  listarReportesPorCategoria,
   type Reporte,
 } from '@/db/database';
 import { obtenerPerfil } from '@/storage/perfil';
 
 const CATEGORIAS = ['Basura', 'Agua', 'Árboles', 'Ruido'];
+const FILTROS = ['Todas', ...CATEGORIAS];
 
 export default function ReportesScreen() {
   const db = useSQLiteContext();
+  const router = useRouter();
 
   const [reportes, setReportes] = useState<Reporte[]>([]);
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState(CATEGORIAS[0]);
   const [barrio, setBarrio] = useState('');
+  const [filtroActivo, setFiltroActivo] = useState('Todas');
 
   const cargarDatos = useCallback(async () => {
-    const lista = await listarReportes(db);
+    const lista = await listarReportesPorCategoria(db, filtroActivo);
     setReportes(lista);
 
     const perfil = await obtenerPerfil();
     if (perfil.barrio && !barrio) {
       setBarrio(perfil.barrio);
     }
-  }, [db, barrio]);
+  }, [db, filtroActivo, barrio]);
 
   useFocusEffect(
     useCallback(() => {
@@ -121,20 +124,48 @@ export default function ReportesScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.barraFiltro}>
+        <Text style={styles.etiquetaFiltro}>Filtrar por:</Text>
+        <View style={styles.filaFiltros}>
+          {FILTROS.map((f) => {
+            const seleccionado = filtroActivo === f;
+            return (
+              <Pressable
+                key={f}
+                onPress={() => setFiltroActivo(f)}
+                style={[styles.chipFiltro, seleccionado && styles.chipFiltroActivo]}
+              >
+                <Text
+                  style={[
+                    styles.textoChipFiltro,
+                    seleccionado && styles.textoChipFiltroActivo,
+                  ]}
+                >
+                  {f}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       <FlatList
         data={reportes}
         keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.lista}
         ListEmptyComponent={
           <Text style={styles.vacio}>
-            No hay reportes registrados aún. Crea el primero arriba.
+            No hay reportes registrados en esta categoría.
           </Text>
         }
         renderItem={({ item }) => {
           const estaResuelto = item.resuelto === 1;
           return (
             <View style={[styles.tarjeta, estaResuelto && styles.tarjetaResuelta]}>
-              <View style={styles.infoTarjeta}>
+              <Pressable
+                style={styles.infoTarjeta}
+                onPress={() => router.push(`/reporte/${item.id}` as any)}
+              >
                 <View style={styles.encabezadoTarjeta}>
                   <Text style={styles.badgeCategoria}>{item.categoria}</Text>
                   <Text style={styles.textoBarrio}>📍 {item.barrio}</Text>
@@ -145,9 +176,9 @@ export default function ReportesScreen() {
                 </Text>
 
                 <Text style={styles.fecha}>
-                  {new Date(item.creado_en).toLocaleDateString()}
+                  {new Date(item.creado_en).toLocaleDateString()} · Toca para ver detalle
                 </Text>
-              </View>
+              </Pressable>
 
               <View style={styles.acciones}>
                 <Pressable
@@ -233,6 +264,44 @@ const styles = StyleSheet.create({
   textoBoton: {
     color: '#FFFFFF',
     fontSize: 15,
+    fontWeight: '600',
+  },
+  barraFiltro: {
+    backgroundColor: '#EEF2F6',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#D1D5DB',
+  },
+  etiquetaFiltro: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4B5563',
+    marginBottom: 6,
+  },
+  filaFiltros: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  chipFiltro: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  chipFiltroActivo: {
+    backgroundColor: '#1B5E20',
+    borderColor: '#1B5E20',
+  },
+  textoChipFiltro: {
+    fontSize: 12,
+    color: '#374151',
+  },
+  textoChipFiltroActivo: {
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   lista: {

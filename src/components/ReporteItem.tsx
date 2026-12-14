@@ -1,74 +1,77 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-export type Categoria = 'basura' | 'areas_verdes' | 'agua' | 'otro';
+import { Colores } from '@/constants/colores';
+import type { Reporte } from '@/db/database';
 
-export const CATEGORIAS: { valor: Categoria; etiqueta: string; icono: string }[] = [
-  { valor: 'basura', etiqueta: 'Basura', icono: '🗑️' },
-  { valor: 'areas_verdes', etiqueta: 'Áreas verdes', icono: '🌳' },
-  { valor: 'agua', etiqueta: 'Agua', icono: '💧' },
-  { valor: 'otro', etiqueta: 'Otro', icono: '📌' },
-];
-
-// Así llega una fila desde SQLite (resuelto es 0 o 1)
-type FilaReporte = {
-  id: number;
-  titulo: string;
-  categoria: Categoria;
-  barrio: string;
-  resuelto: number;
-  creado_en: string;
+type Props = {
+  reporte: Reporte;
+  esDueno: boolean;
+  onAlternar: (item: Reporte) => void;
+  onEliminar: (item: Reporte) => void;
 };
 
-// Así la usa la app (resuelto es boolean)
-export type Reporte = Omit<FilaReporte, 'resuelto'> & { resuelto: boolean };
+export function ReporteItem({ reporte, esDueno, onAlternar, onEliminar }: Props) {
+  const tieneCoordenadas = reporte.latitud !== null && reporte.longitud !== null;
 
-export type NuevoReporte = { titulo: string; categoria: Categoria; barrio: string };
+  return (
+    <View style={styles.tarjetaReporte}>
+      {reporte.foto_uri && (
+        <Image source={{ uri: reporte.foto_uri }} style={styles.foto} />
+      )}
 
-const aReporte = (f: FilaReporte): Reporte => ({ ...f, resuelto: f.resuelto === 1 });
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.tituloReporte, reporte.resuelto === 1 && styles.tachado]}>
+          {reporte.titulo}
+        </Text>
+        <Text style={styles.meta}>
+          {reporte.categoria} • {reporte.barrio_gps || reporte.barrio}
+        </Text>
+        {tieneCoordenadas && (
+          <Text style={styles.coordenadas}>
+            📍 {reporte.latitud!.toFixed(5)}, {reporte.longitud!.toFixed(5)}
+          </Text>
+        )}
+      </View>
 
-/** Devuelve un mensaje de error o null si los datos son válidos. */
-export function validarReporte(datos: NuevoReporte): string | null {
-  if (datos.titulo.trim().length < 5) return 'El título debe tener al menos 5 caracteres.';
-  if (!CATEGORIAS.some((c) => c.valor === datos.categoria)) return 'Elige una categoría.';
-  if (datos.barrio.trim().length === 0) return 'Indica el barrio (o guárdalo en tu perfil).';
-  return null;
-}
-
-// READ
-export async function listarReportes(db: SQLiteDatabase): Promise<Reporte[]> {
-  const filas = await db.getAllAsync<FilaReporte>(
-    'SELECT * FROM reportes ORDER BY resuelto ASC, id DESC'
+      {esDueno && (
+        <View style={styles.acciones}>
+          <Pressable onPress={() => onAlternar(reporte)} style={styles.btnEstado}>
+            <Text style={styles.textoAccion}>
+              {reporte.resuelto === 1 ? '✓ Resuelto' : 'Pendiente'}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => onEliminar(reporte)} style={styles.btnBorrar}>
+            <Text style={styles.textoBorrar}>Borrar</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
-  return filas.map(aReporte);
 }
 
-// CREATE  (¡siempre con parámetros ?, nunca concatenando texto!)
-export async function crearReporte(db: SQLiteDatabase, datos: NuevoReporte): Promise<number> {
-  const error = validarReporte(datos);
-  if (error) throw new Error(error);
-  const resultado = await db.runAsync(
-    'INSERT INTO reportes (titulo, categoria, barrio, creado_en) VALUES (?, ?, ?, ?)',
-    datos.titulo.trim(),
-    datos.categoria,
-    datos.barrio.trim(),
-    new Date().toISOString()
-  );
-  return resultado.lastInsertRowId;
-}
-
-// UPDATE
-export async function cambiarEstado(db: SQLiteDatabase, id: number, resuelto: boolean): Promise<void> {
-  await db.runAsync('UPDATE reportes SET resuelto = ? WHERE id = ?', resuelto ? 1 : 0, id);
-}
-
-// DELETE
-export async function eliminarReporte(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync('DELETE FROM reportes WHERE id = ?', id);
-}
-
-export async function contarPendientes(db: SQLiteDatabase): Promise<number> {
-  const fila = await db.getFirstAsync<{ total: number }>(
-    'SELECT COUNT(*) AS total FROM reportes WHERE resuelto = 0'
-  );
-  return fila?.total ?? 0;
-}
+const styles = StyleSheet.create({
+  tarjetaReporte: {
+    backgroundColor: '#FFF',
+    padding: 14,
+    borderRadius: 10,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    elevation: 1,
+  },
+  foto: {
+    width: 58,
+    height: 58,
+    borderRadius: 8,
+  },
+  tituloReporte: { fontSize: 15, fontWeight: '600', color: Colores.texto },
+  tachado: { textDecorationLine: 'line-through', color: '#8D99AE' },
+  meta: { fontSize: 12, color: Colores.textoSecundario, marginTop: 4 },
+  coordenadas: { fontSize: 11, color: Colores.primario, marginTop: 3 },
+  acciones: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  btnEstado: { backgroundColor: '#E8F5E9', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 6 },
+  textoAccion: { color: Colores.primario, fontSize: 12, fontWeight: '600' },
+  btnBorrar: { backgroundColor: '#FFEBEE', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 6 },
+  textoBorrar: { color: Colores.peligro, fontSize: 12, fontWeight: '600' },
+});

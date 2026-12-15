@@ -22,11 +22,13 @@ import {
   crearReporte,
   eliminarReporte,
   listarReportesPorCategoria,
+  marcarPublicado,
   type Reporte,
 } from '@/db/database';
 import { borrarFoto, guardarFotoPermanente } from '@/nativo/camara';
 import { notificarReporteGuardado } from '@/nativo/notificaciones';
 import type { Ubicacion } from '@/nativo/ubicacion';
+import { mensajeDeError, publicarReporte } from '@/servicios/reportesNube';
 
 const CATEGORIAS = ['Todas', 'Basura', 'Agua', 'Áreas verdes', 'Ruido'];
 
@@ -39,6 +41,7 @@ export default function ReportesScreen() {
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState('Basura');
   const [barrio, setBarrio] = useState(usuario?.barrio ?? '');
+  const [publicandoId, setPublicandoId] = useState<number | null>(null);
 
   // Estados nativos (Semana 9)
   const [fotoUri, setFotoUri] = useState<string | null>(null);
@@ -108,6 +111,29 @@ export default function ReportesScreen() {
     await cargarReportes();
   };
 
+  const manejarPublicar = async (item: Reporte) => {
+    if (!usuario || item.usuario_id !== usuario.id) return;
+    if (item.latitud == null || item.longitud == null) {
+      Alert.alert(
+        'Falta ubicación GPS',
+        'Para publicar un reporte en el mapa comunitario debes capturarlo con GPS.'
+      );
+      return;
+    }
+
+    try {
+      setPublicandoId(item.id);
+      const remotoId = await publicarReporte(item);
+      await marcarPublicado(db, item.id, remotoId);
+      await cargarReportes();
+      Alert.alert('¡Publicado!', `Reporte compartido en la comunidad (#${remotoId}).`);
+    } catch (err) {
+      Alert.alert('No se pudo publicar', mensajeDeError(err));
+    } finally {
+      setPublicandoId(null);
+    }
+  };
+
   return (
     <FlatList
       data={reportes}
@@ -117,8 +143,10 @@ export default function ReportesScreen() {
         <ReporteItem
           reporte={item}
           esDueno={Boolean(usuario && item.usuario_id === usuario.id)}
+          publicando={publicandoId === item.id}
           onAlternar={manejarAlternar}
           onEliminar={manejarEliminar}
+          onPublicar={manejarPublicar}
         />
       )}
       ListHeaderComponent={

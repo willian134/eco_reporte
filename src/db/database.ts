@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const VERSION_BD = 3;
+const VERSION_BD = 4;
+
+export type Categoria = 'basura' | 'areas_verdes' | 'agua' | 'otro';
 
 export type Reporte = {
   id: number;
@@ -14,6 +16,7 @@ export type Reporte = {
   latitud: number | null;
   longitud: number | null;
   barrio_gps: string | null;
+  remoto_id: number | null;
 };
 
 export async function migrarBaseDeDatos(db: SQLiteDatabase): Promise<void> {
@@ -70,6 +73,12 @@ export async function migrarBaseDeDatos(db: SQLiteDatabase): Promise<void> {
     `);
   }
 
+  if (versionActual < 4) {
+    await db.execAsync(`
+      ALTER TABLE reportes ADD COLUMN remoto_id INTEGER;
+    `);
+  }
+
   await db.execAsync(`PRAGMA user_version = ${VERSION_BD}`);
 }
 
@@ -105,8 +114,8 @@ export async function crearReporte(
 ): Promise<void> {
   const fecha = new Date().toISOString();
   await db.runAsync(
-    `INSERT INTO reportes (titulo, categoria, barrio, resuelto, creado_en, usuario_id, foto_uri, latitud, longitud, barrio_gps)
-     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO reportes (titulo, categoria, barrio, resuelto, creado_en, usuario_id, foto_uri, latitud, longitud, barrio_gps, remoto_id)
+     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, NULL)`,
     [
       datos.titulo.trim(),
       datos.categoria.trim(),
@@ -118,6 +127,17 @@ export async function crearReporte(
       datos.longitud ?? null,
       datos.barrioGps ?? null,
     ]
+  );
+}
+
+export async function marcarPublicado(
+  db: SQLiteDatabase,
+  idLocal: number,
+  remotoId: number
+): Promise<void> {
+  await db.runAsync(
+    'UPDATE reportes SET remoto_id = ? WHERE id = ?',
+    [remotoId, idLocal]
   );
 }
 

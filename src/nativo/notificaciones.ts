@@ -19,29 +19,37 @@ export async function notificarReporteGuardado(
   titulo: string,
   totalPendientes: number
 ): Promise<void> {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('reportes', {
-      name: 'Reportes ambientales',
-      importance: Notifications.AndroidImportance.DEFAULT,
+  try {
+    if (Platform.OS === 'android') {
+      try {
+        await Notifications.setNotificationChannelAsync('reportes', {
+          name: 'Reportes ambientales',
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
+      } catch {
+        // En Expo Go Android (SDK 53+) se omite el canal nativo para evitar NullPointerException
+      }
+    }
+
+    const { status: permisoActual } = await Notifications.getPermissionsAsync();
+    let estadoFinal = permisoActual;
+
+    if (permisoActual !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      estadoFinal = status;
+    }
+
+    // Si el usuario rechaza el permiso, la app sigue funcionando sin error
+    if (estadoFinal !== 'granted') return;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'EcoReporte Cuenca · Reporte guardado',
+        body: `"${titulo}" fue registrado. Tienes ${totalPendientes} reporte(s) pendiente(s).`,
+      },
+      trigger: null,
     });
+  } catch (error) {
+    console.warn('Error al emitir notificación local:', error);
   }
-
-  const { status: permisoActual } = await Notifications.getPermissionsAsync();
-  let estadoFinal = permisoActual;
-
-  if (permisoActual !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    estadoFinal = status;
-  }
-
-  // Si el usuario rechaza el permiso, la app sigue funcionando sin error
-  if (estadoFinal !== 'granted') return;
-
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: 'EcoReporte Cuenca · Reporte guardado',
-      body: `"${titulo}" fue registrado. Tienes ${totalPendientes} reporte(s) pendiente(s).`,
-    },
-    trigger: null,
-  });
 }

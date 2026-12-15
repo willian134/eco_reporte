@@ -48,7 +48,8 @@
           "locationWhenInUsePermission": "EcoReporte usa tu ubicación para marcar dónde está el problema."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -16,10 +16,11 @@ function NavegacionRaiz() {
   useEffect(() => {
     if (cargando) return;
     const enAuth = segmentos[0] === 'login' || segmentos[0] === 'registro';
+    const enTabs = segmentos[0] === '(tabs)';
 
     if (!usuario && !enAuth) {
       router.replace('/login');
-    } else if (usuario && enAuth) {
+    } else if (usuario && !enTabs) {
       router.replace('/(tabs)');
     }
   }, [usuario, cargando, segmentos]);

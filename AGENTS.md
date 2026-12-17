@@ -1,41 +1,72 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# EcoReporte agent instructions
 
-## Expo has changed — do not trust your training data
+EcoReporte is an Expo/React Native app for local environmental reports and a Supabase community map.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Project setup
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- The app is Expo SDK 58 (`package.json`: `expo ~58.1.3`) with React 19.3, React Native 0.88, strict TypeScript, Expo Router, SQLite, and Supabase.
+- This checkout uses npm; `package-lock.json` is present and no Bun lockfile is present.
+- Use the `@/*` alias for imports from `src/*` and `@/assets/*` for asset imports.
+- Use `npx expo install <package>` for Expo-compatible dependencies; do not replace it with a generic package add command.
+- Use the matching SDK documentation before changing an Expo API: `https://docs.expo.dev/versions/v58.0.0/`.
+- Prefer existing Expo modules; native directories are not checked in. Configure native behavior in `app.json` and config plugins, not under `android/` or `ios/`.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+Run these from the repository root:
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npm install
+npx expo start
+npm run lint
+npx tsc --noEmit
+npx expo-doctor
+npx expo install --fix
 ```
 
-Run lint and typecheck before declaring any task done.
+There is currently no automated test suite or test script. Run lint and strict typecheck after code changes. For dependency changes, also run Expo Doctor and verify the app on at least one native target and web when behavior is cross-platform.
 
-## Navigation & Routing
+## Architecture
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Expo Router routes belong under `src/app/`. The `(tabs)` directory is the tab navigator and `src/app/_layout.tsx` owns session, SQLite, notification, and auth redirection state.
+- Keep reusable UI in `src/components/`, global values in `src/constants/`, hooks in `src/hooks/`, and domain/data logic outside route files.
+- Session state is provided by `SesionContext`; screens use `useSesion()` for the authenticated user and auth operations.
+- Local persistence uses Expo SQLite through `useSQLiteContext()`. Schema and SQL helpers live in `src/db/`.
+- Keep local and cloud responsibilities separate:
+  - `src/db/database.ts` owns reports stored locally.
+  - `src/db/usuarios.ts` owns local user and session rows.
+  - `src/servicios/reportesNube.ts` owns Supabase public-report operations.
+  - `src/servicios/supabase.ts` creates and validates the single Supabase client.
+- Photos and GPS are native concerns under `src/nativo/`; `storage/perfil.ts` and `storage/sesion.ts` handle persistent app values.
 
-## Building with EAS
+## Navigation and UI
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+- Use Expo Router APIs (`Link`, `router`, `useLocalSearchParams`, `useFocusEffect`) rather than React Navigation APIs.
+- Protected navigation is rooted in `src/app/_layout.tsx`: unauthenticated users belong on `/login` or `/registro`; authenticated users leave auth routes for `/(tabs)`.
+- Preserve existing cross-platform patterns: React Native `StyleSheet`, `Pressable`, `Alert`, and `FlatList`; do not introduce a web-only component into shared code.
+- Use existing theme values from `src/constants/colores.ts`. Match the existing Spanish naming, labels, alerts, and error copy.
+- Handle loading, canceled permissions, unavailable hardware, and network/timeout failures visibly. Do not assume native APIs or network access are available.
 
-## Rules
+## Data and validation
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Keep SQLite writes parameterized. Never concatenate user input into SQL.
+- Increment `VERSION_BD` and add an idempotent migration branch in `migrarBaseDeDatos()` for any SQLite schema change.
+- Preserve the local schema fields and ownership checks. Mutating report or session rows must verify `usuario_id` or the session token appropriately.
+- Public Supabase reports must remain anonymous and contain no name, email, photo URI, or private session data.
+- Preserve the cloud constraints: title 5-80 characters, barrio 1-60 characters, coordinates in range, valid category (`basura`, `areas_verdes`, `agua`, `otro`), and `resuelto = false` on insert.
+- Keep cloud calls covered by the existing 8-second timeout and user-facing error normalization in `mensajeDeError()`.
+- Supabase security belongs in `supabase/esquema.sql` RLS policies and grants. Changes to cloud inserts or reads must update and document the SQL as well as the TypeScript call.
+
+## Auth and secrets
+
+- Use `src/storage/sesion.ts` and Expo SecureStore for the session token; web uses `localStorage` only for the demo fallback.
+- Do not log passwords, password hashes, salts, session tokens, or Supabase private values.
+- The app uses `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Start configuration from `.env.example`; never commit real environment values.
+- Keep password and lockout behavior in `src/db/usuarios.ts` and `src/seguridad/cifrado.ts`. Preserve generic login errors and the existing failed-attempt limits.
+
+## Native features
+
+- Camera and photo storage belong in `src/nativo/camara.ts`. Copy temporary images into the permanent app documents directory and delete the stored file when deleting the owning report.
+- Location and reverse geocoding belong in `src/nativo/ubicacion.ts`. Request permissions and surface errors through the existing result unions.
+- Notifications belong in `src/nativo/notificaciones.ts`. Configure only in the app lifecycle and preserve foreground behavior.
+- Expo Go may not include every native module; after adding native code use a development build or EAS Build rather than assuming Expo Go support.
